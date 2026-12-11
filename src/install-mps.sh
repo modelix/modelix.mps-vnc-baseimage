@@ -49,8 +49,7 @@ install_tar() {
 install_zip_with_jbr() {
   local zip_url="${MPS_BASE_URL}/MPS-${MPS_VERSION}.zip"
   download "$zip_url" .sha256 sha256
-  # -o: some versions contain duplicate entries
-  unzip -q -o "$WORK_DIR/$(basename "$zip_url")" -d "$WORK_DIR/unzipped"
+  unzip -q "$WORK_DIR/$(basename "$zip_url")" -d "$WORK_DIR/unzipped"
   rm "$WORK_DIR/$(basename "$zip_url")"
   mv "$WORK_DIR"/unzipped/* "$MPS_HOME"
   rm -rf "$MPS_HOME/bin/win" "$MPS_HOME/bin/mac"
