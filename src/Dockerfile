@@ -51,14 +51,16 @@ ARG MAVEN_SHA512=831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0ca
 ARG ANT_VERSION=1.10.18
 ARG ANT_SHA512=c510d744876d8da48dabc9495b023b6ec5284a0f18b40ee50d98ce099e791ca5c73e3cd4c80d3c90d3efc03f9620be43aad0a373ed47198284f7e3373e0db2c3
 
+# The Apache CDN has only the latest release. The archive has all of them, but often refuses connections from CI runners.
 RUN set -eu \
     && curl -fsSL --retry 5 -o /tmp/maven.tar.gz \
         "https://repo1.maven.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/apache-maven-${MAVEN_VERSION}-bin.tar.gz" \
     && echo "$MAVEN_SHA512  /tmp/maven.tar.gz" | sha512sum --check --quiet \
     && mkdir /opt/maven \
     && tar -xzf /tmp/maven.tar.gz -C /opt/maven --strip-components=1 \
-    && curl -fsSL --retry 5 -o /tmp/ant.tar.gz \
-        "https://archive.apache.org/dist/ant/binaries/apache-ant-${ANT_VERSION}-bin.tar.gz" \
+    && ANT_FILE="ant/binaries/apache-ant-${ANT_VERSION}-bin.tar.gz" \
+    && { curl -fsSL --retry 5 -o /tmp/ant.tar.gz "https://dlcdn.apache.org/${ANT_FILE}" \
+        || curl -fsSL --retry 5 --connect-timeout 30 -o /tmp/ant.tar.gz "https://archive.apache.org/dist/${ANT_FILE}"; } \
     && echo "$ANT_SHA512  /tmp/ant.tar.gz" | sha512sum --check --quiet \
     && mkdir /opt/ant \
     && tar -xzf /tmp/ant.tar.gz -C /opt/ant --strip-components=1 \
