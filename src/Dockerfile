@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
 FROM jlesage/baseimage-gui:debian-13-v4.15.3@sha256:1ee0d34e84660e8432251aef6252d3c04fed39e1209dfefe68ca8403d5f27dcd AS base
 
@@ -8,6 +8,7 @@ FROM jlesage/baseimage-gui:debian-13-v4.15.3@sha256:1ee0d34e84660e8432251aef6252
 # and /var/run link to, which only exist in a running container and are written by some package scripts.
 FROM base AS downloader
 RUN add-pkg ca-certificates curl unzip zip
+COPY download.sh /usr/local/bin/download
 
 
 FROM downloader AS mps
@@ -27,41 +28,38 @@ RUN sed -i '/-Xmx/d' /mps/bin/mps64.vmoptions \
 
 # Java for tools running next to MPS (Maven, Ant, the modelix workspace job). MPS itself uses the JBR it ships with.
 FROM downloader AS jbr
-ARG JBR_VERSION=25.0.5.1
-ARG JBR_BUILD=b635.117
-ARG JBR_SHA512_X64=ded03b3348312b8e0007c7cb8b5155b7126f3882486af637be58824adce60b3b43aca73e5bcbd922bfce1a32103415fa86dbb77d7a587dfc65e88366b504c549
-ARG JBR_SHA512_AARCH64=7fef9f5b70e701b09e2d89e775ee856e593a8cd200add7adafacee3fe05cc6eb446e50e1f604a306d35076370f9b44bbd74f114d47321182045d438d7cd0bb3f
+# Format: <version>b<build>, as in the tags of the releases
+# renovate: datasource=github-releases depName=JetBrains/JetBrainsRuntime
+ARG JBR_VERSION=25.0.5.1b635.117
 
 RUN set -eu \
     && case "$(uname -m)" in \
-         x86_64) ARCH=x64; SHA512="$JBR_SHA512_X64" ;; \
-         aarch64) ARCH=aarch64; SHA512="$JBR_SHA512_AARCH64" ;; \
+         x86_64) ARCH=x64 ;; \
+         aarch64) ARCH=aarch64 ;; \
        esac \
-    && curl -fsSL --retry 5 -o /tmp/jbr.tar.gz \
-        "https://cache-redirector.jetbrains.com/intellij-jbr/jbr-${JBR_VERSION}-linux-${ARCH}-${JBR_BUILD}.tar.gz" \
-    && echo "$SHA512  /tmp/jbr.tar.gz" | sha512sum --check --quiet \
+    && JBR_URL="https://cache-redirector.jetbrains.com/intellij-jbr/jbr-${JBR_VERSION%b*}-linux-${ARCH}-b${JBR_VERSION##*b}.tar.gz" \
+    && download "$JBR_URL" "$JBR_URL.checksum" sha512 /tmp/jbr.tar.gz \
     && mkdir /opt/jbr \
     && tar -xzf /tmp/jbr.tar.gz -C /opt/jbr --strip-components=1 \
     && rm /tmp/jbr.tar.gz
 
 
 FROM downloader AS build-tools
+# renovate: datasource=maven depName=org.apache.maven:apache-maven
 ARG MAVEN_VERSION=3.9.16
-ARG MAVEN_SHA512=831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6
+# renovate: datasource=maven depName=org.apache.ant:ant
 ARG ANT_VERSION=1.10.18
-ARG ANT_SHA512=c510d744876d8da48dabc9495b023b6ec5284a0f18b40ee50d98ce099e791ca5c73e3cd4c80d3c90d3efc03f9620be43aad0a373ed47198284f7e3373e0db2c3
 
-# The Apache CDN has only the latest release. The archive has all of them, but often refuses connections from CI runners.
+# The Apache CDN has only the latest release of Ant. The archive has all of them, but often refuses connections from CI
+# runners. Apache asks to get the checksums from its own server instead of the CDN.
 RUN set -eu \
-    && curl -fsSL --retry 5 -o /tmp/maven.tar.gz \
-        "https://repo1.maven.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/apache-maven-${MAVEN_VERSION}-bin.tar.gz" \
-    && echo "$MAVEN_SHA512  /tmp/maven.tar.gz" | sha512sum --check --quiet \
+    && MAVEN_URL="https://repo1.maven.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/apache-maven-${MAVEN_VERSION}-bin.tar.gz" \
+    && download "$MAVEN_URL" "$MAVEN_URL.sha512" sha512 /tmp/maven.tar.gz \
     && mkdir /opt/maven \
     && tar -xzf /tmp/maven.tar.gz -C /opt/maven --strip-components=1 \
     && ANT_FILE="ant/binaries/apache-ant-${ANT_VERSION}-bin.tar.gz" \
-    && { curl -fsSL --retry 5 -o /tmp/ant.tar.gz "https://dlcdn.apache.org/${ANT_FILE}" \
-        || curl -fsSL --retry 5 --connect-timeout 30 -o /tmp/ant.tar.gz "https://archive.apache.org/dist/${ANT_FILE}"; } \
-    && echo "$ANT_SHA512  /tmp/ant.tar.gz" | sha512sum --check --quiet \
+    && { download "https://dlcdn.apache.org/${ANT_FILE}" "https://downloads.apache.org/${ANT_FILE}.sha512" sha512 /tmp/ant.tar.gz \
+        || download "https://archive.apache.org/dist/${ANT_FILE}" "https://archive.apache.org/dist/${ANT_FILE}.sha512" sha512 /tmp/ant.tar.gz; } \
     && mkdir /opt/ant \
     && tar -xzf /tmp/ant.tar.gz -C /opt/ant --strip-components=1 \
     && rm -rf /opt/ant/manual \

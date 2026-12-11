@@ -48,3 +48,6 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 [release-please](https://github.com/googleapis/release-please) derives the next version and the changelog from them and
 keeps a release pull request up to date. Merging it creates the release and publishes the images with its version.
 Pushing a git tag manually also publishes the images with the tag as the image version.
+
+[Renovate](https://docs.renovatebot.com) updates the base image, the JBR, Maven, Ant, the GitHub Actions and the bugfix
+releases of the MPS versions. Updates of what ends up in the image are `fix(deps)` commits and lead to a release.

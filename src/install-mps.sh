@@ -23,16 +23,9 @@ case "$(uname -m)" in
   *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
 esac
 
-# Downloads $1 into $WORK_DIR and verifies it against the checksum file JetBrains publishes next to it.
-download() {
-  local url="$1" checksum_suffix="$2" algorithm="$3"
-  local file
-  file="$WORK_DIR/$(basename "$url")"
-  echo "Downloading $url"
-  curl --fail --silent --show-error --location --retry 5 -o "$file" "$url"
-  local expected
-  expected="$(curl --fail --silent --show-error --location --retry 5 "${url}${checksum_suffix}" | cut -d' ' -f1)"
-  echo "$expected  $file" | "${algorithm}sum" --check --quiet
+# Downloads $1 into $WORK_DIR. JetBrains publishes the checksum next to the file, with the suffix $2.
+download_to_work_dir() {
+  download "$1" "$1$2" "$3" "$WORK_DIR/$(basename "$1")"
 }
 
 exists() {
@@ -40,7 +33,7 @@ exists() {
 }
 
 install_tar() {
-  download "$1" .sha256 sha256
+  download_to_work_dir "$1" .sha256 sha256
   mkdir -p "$MPS_HOME"
   tar -xzf "$WORK_DIR/$(basename "$1")" -C "$MPS_HOME" --strip-components=1
   rm "$WORK_DIR/$(basename "$1")"
@@ -48,7 +41,7 @@ install_tar() {
 
 install_zip_with_jbr() {
   local zip_url="${MPS_BASE_URL}/MPS-${MPS_VERSION}.zip"
-  download "$zip_url" .sha256 sha256
+  download_to_work_dir "$zip_url" .sha256 sha256
   unzip -q "$WORK_DIR/$(basename "$zip_url")" -d "$WORK_DIR/unzipped"
   rm "$WORK_DIR/$(basename "$zip_url")"
   mv "$WORK_DIR"/unzipped/* "$MPS_HOME"
@@ -72,7 +65,7 @@ install_zip_with_jbr() {
     jbr_url="${JBR_BASE_URL}/${flavor}-${jbr_version}-linux-${ARCH}-b${jbr_build}.tar.gz"
     if exists "$jbr_url"; then break; fi
   done
-  download "$jbr_url" .checksum sha512
+  download_to_work_dir "$jbr_url" .checksum sha512
   mkdir -p "$MPS_HOME/jbr"
   tar -xzf "$WORK_DIR/$(basename "$jbr_url")" -C "$MPS_HOME/jbr" --strip-components=1
   rm "$WORK_DIR/$(basename "$jbr_url")"

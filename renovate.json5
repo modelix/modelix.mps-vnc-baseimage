@@ -1,0 +1,69 @@
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: [
+    'config:best-practices',
+    // Versions in ARG instructions with a "# renovate:" comment
+    'customManagers:dockerfileVersions',
+    ':semanticCommits',
+    // Everything except the GitHub Actions ends up in the image, so updates are fixes that cut a release
+    ':semanticCommitTypeAll(fix)',
+  ],
+  timezone: 'Europe/Berlin',
+  schedule: ['before 6am on monday'],
+  enabledManagers: [
+    'dockerfile',
+    'github-actions',
+    'custom.regex',
+  ],
+  customManagers: [
+    {
+      customType: 'regex',
+      managerFilePatterns: ['/^mps-versions\\.txt$/'],
+      matchStrings: ['(?<currentValue>\\d+\\.\\d+(?:\\.\\d+)?)'],
+      depNameTemplate: 'MPS',
+      datasourceTemplate: 'custom.mps',
+      versioningTemplate: 'regex:^(?<major>\\d+)\\.(?<minor>\\d+)(?:\\.(?<patch>\\d+))?$',
+    },
+  ],
+  customDatasources: {
+    mps: {
+      defaultRegistryUrlTemplate: 'https://data.services.jetbrains.com/products/releases?code=MPS&type=release&latest=false',
+      transformTemplates: ['{"releases": [MPS.{"version": version, "releaseTimestamp": date}]}'],
+    },
+  },
+  packageRules: [
+    {
+      description: 'Adding an MPS version is a decision. Only its bugfix releases are updates, one PR per MPS version.',
+      matchDepNames: ['MPS'],
+      separateMinorPatch: true,
+    },
+    {
+      matchDepNames: ['MPS'],
+      matchUpdateTypes: ['major', 'minor'],
+      enabled: false,
+    },
+    {
+      description: 'Release tags look like jbr-release-25.0.5.1b635.117. JetBrains maintains a JBR line (b635) per IntelliJ version. Updates stay on the line, moving to another one is a manual change.',
+      matchDepNames: ['JetBrains/JetBrainsRuntime'],
+      extractVersion: '^jbr-release-(?<version>.+)$',
+      versioning: 'regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)b(?<compatibility>\\d+)\\.(?<revision>\\d+)$',
+    },
+    {
+      description: 'Tags look like debian-13-v4.15.3. Updates stay on the Debian version.',
+      matchDatasources: ['docker'],
+      matchPackageNames: ['jlesage/baseimage-gui'],
+      versioning: 'regex:^(?<compatibility>.+)-v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$',
+    },
+    {
+      description: 'Major updates of what ends up in the image can break its users',
+      matchManagers: ['dockerfile', 'custom.regex'],
+      matchUpdateTypes: ['major'],
+      dependencyDashboardApproval: true,
+    },
+    {
+      description: "GitHub Actions don't end up in the image and don't cut a release",
+      matchManagers: ['github-actions'],
+      semanticCommitType: 'ci',
+    },
+  ],
+}
