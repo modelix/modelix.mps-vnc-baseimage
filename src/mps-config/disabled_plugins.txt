@@ -1,2 +1,3 @@
 jetbrains.mps.ide.migration.workbench
 jetbrains.mps.ide.mpsmigration
+jetbrains.mps.agents.mcp.tools

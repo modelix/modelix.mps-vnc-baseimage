@@ -8,10 +8,8 @@ export HOME=/config/home
 
 mkdir -p /tmp/startup
 (
-  cd /tmp/startup
+  cd /tmp/startup || exit 1
   /pre-startup.sh
-  #xterm -e "/pre-startup.sh"
 )
 
-# Run MPS
-/mps/bin/mps.sh
+exec /mps/bin/mps.sh
