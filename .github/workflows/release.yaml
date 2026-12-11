@@ -1,0 +1,49 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Run release-please
+    runs-on: ubuntu-26.04
+    if: ${{ github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      # Keeps a release PR up to date that updates the CHANGELOG.md. Merging that PR creates the tag and the GitHub
+      # release.
+      #
+      # The default GITHUB_TOKEN doesn't trigger other workflows. Therefore, the tag doesn't trigger build.yml and the
+      # publishing is started by the next job.
+      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        id: release
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  publish:
+    name: Publish
+    needs: release
+    if: ${{ needs.release.outputs.release_created == 'true' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build.yml
+    with:
+      tag: ${{ needs.release.outputs.tag_name }}
+    secrets: inherit

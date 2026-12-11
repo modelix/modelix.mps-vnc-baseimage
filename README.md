@@ -43,4 +43,8 @@ The smoke test checks the content of the image, starts a container and waits unt
 
 The MPS versions are listed in [mps-versions.txt](mps-versions.txt).
 Every push and pull request builds and tests an image for each of them.
-Pushing a git tag additionally publishes the images with the tag as the image version.
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org).
+[release-please](https://github.com/googleapis/release-please) derives the next version and the changelog from them and
+keeps a release pull request up to date. Merging it creates the release and publishes the images with its version.
+Pushing a git tag manually also publishes the images with the tag as the image version.
