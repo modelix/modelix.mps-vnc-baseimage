@@ -103,6 +103,15 @@ ENV APP_NAME="MPS" \
     MAVEN_HOME=/opt/maven \
     ANT_HOME=/opt/ant
 
+# Browsers reach Xvnc only through nginx (websockify -> /tmp/vnc.sock), so Xvnc sees the same peer address for every
+# client. Its blacklist counts every connection that doesn't complete authentication, so a few aborted connections
+# (page reloads, closed tabs) would lock out all users with "Too many security failures". There is no VNC password
+# (SecurityTypes=None) and access is authenticated in front of the pod, so the blacklist protects nothing.
+# Note: -BlacklistThreshold=0 does not disable it, it blocks every connection.
+ENV XVNC_SERVER_CUSTOM_PARAMS="-UseBlacklist=0"
+# Only nginx talks to Xvnc, via the unix socket. Don't listen on TCP port 5900.
+ENV VNC_LISTENING_PORT=-1
+
 COPY --from=jbr /opt/jbr /opt/jbr
 COPY --from=build-tools /opt/maven /opt/maven
 COPY --from=build-tools /opt/ant /opt/ant

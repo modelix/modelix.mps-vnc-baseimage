@@ -140,6 +140,9 @@ if [ "$opened" = true ]; then pass "MPS opened the default project"; else fail "
 # Startup activities that run after the project is opened can still log errors
 sleep 20
 
+check "Xvnc runs without blacklist and without TCP port" in_container \
+  'ps -eo args | grep "[X]vnc " | grep -- "-UseBlacklist=0" | grep -q -- "-rfbport=-1"'
+
 # The command can be prefixed with an emulator, e.g. Rosetta when testing amd64 images on macOS
 check "MPS runs on its bundled JBR with the patched vendor" in_container \
   'ps -eo args | grep -E "^(\S*(rosetta|qemu)\S* )?/mps/jbr/bin/java " | grep -q -- "-Didea.vendor.name=Modelix"'
