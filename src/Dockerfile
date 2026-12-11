@@ -46,7 +46,7 @@ RUN set -eu \
 
 FROM downloader AS build-tools
 # renovate: datasource=maven depName=org.apache.maven:apache-maven
-ARG MAVEN_VERSION=3.9.16
+ARG MAVEN_VERSION=3.10.3
 # renovate: datasource=maven depName=org.apache.ant:ant
 ARG ANT_VERSION=1.10.18
 
